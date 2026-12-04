@@ -41,6 +41,7 @@ Ouvrez **http://localhost:8098**.
 
 ## Fonctionnalités
 
+- Deux vues, au choix, mémorisées par le navigateur. La vue **Simple**, par défaut sur téléphone, présente des cartes de scénarios (préréglages, programmes des partis, configurations d'autres pays) qui montrent chacune la dette de 2036 et son écart au tendanciel ; la carte choisie se déplie avec le graphique, trois chiffres et la fiche du parti. La vue **Détaillée**, par défaut sur ordinateur, est la page complète ; sur téléphone elle se découpe en onglets (réglages, graphiques, postes, tableau, méthode) et la liste des pays se replie derrière un bouton. Le calcul des cartes est dans [vue-simple.js](./vue-simple.js).
 - Curseurs pour la croissance, l'inflation, les taux d'emprunt et la productivité.
 - Réglages des dépenses par poste, des recettes fiscales, des retraites, de l'emploi, du SMIC et du revenu universel.
 - Scénarios préréglés, graphiques et tableau année par année.
@@ -151,7 +152,7 @@ L'application sera disponible à l'adresse `http://<adresse-du-pi>:8098`.
 | [modele.js](./modele.js), [textes-communs.js](./textes-communs.js) | Modèle et textes communs, paramétrés par pays |
 | [it/](./it/), [pt/](./pt/), [gr/](./gr/), [at/](./at/), [be/](./be/), [nl/](./nl/) | Simulateurs italien, portugais, grec, autrichien, belge et néerlandais : `model.js` (configuration du modèle commun), `textes.js` (particularités en 4 langues), `sources.js` |
 | [transpositions.js](./transpositions.js) | Configurations d'un pays recalculées pour les autres, textes en 4 langues |
-| [tests/](./tests/) | Tests des modèles (`fr`, `es`, `de`, `uk`, et `modele-commun.test.js` pour l'Italie, le Portugal, la Grèce, l'Autriche, la Belgique et les Pays-Bas) complétude des traductions (`i18n.test.js`) et configurations transposées (`transpositions.test.js`) |
+| [tests/](./tests/) | Tests de la vue simple (`vue-simple.test.js`), des modèles (`fr`, `es`, `de`, `uk`, et `modele-commun.test.js` pour l'Italie, le Portugal, la Grèce, l'Autriche, la Belgique et les Pays-Bas) complétude des traductions (`i18n.test.js`) et configurations transposées (`transpositions.test.js`) |
 | [dev-server.js](./dev-server.js) | Serveur local avec rechargement automatique |
 | [nginx.conf](./nginx.conf) | Service des fichiers statiques et revalidation du cache |
 | [docker-compose.yml](./docker-compose.yml) | Configuration du conteneur Nginx |

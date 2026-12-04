@@ -212,14 +212,10 @@
     return CURSEURS.every((c) => params[c.id] === cible[c.id] || (c.actifSi && !c.actifSi(params) && !c.actifSi(cible)));
   }
 
-  function majFicheParti() {
-    const fiche = document.getElementById('fiche-parti');
-    if (!fiche) return;
-    const s = PARTIS.find(correspond);
-    fiche.hidden = !s;
-    if (!s) return;
+  // Fiche d'un programme : mesures reprises, non reprises, avis, sources.
+  function htmlFiche(s) {
     const liste = (items) => `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
-    fiche.innerHTML = `
+    return `
       <header><h2>${s.titre}</h2></header>
       <p class="date-parti">${s.date}</p>
       <h3>${TP.mesures}</h3>${liste(s.mesures)}
@@ -227,6 +223,15 @@
       <p class="avis-parti">${s.avis}</p>
       <p class="note">${TP.avertissement}</p>
       <p class="note">${TP.sources} : ${s.sources.map((x) => `<a href="${x.url}" target="_blank" rel="noopener">${x.nom}</a>`).join(' · ')}</p>`;
+  }
+
+  function majFicheParti() {
+    const fiche = document.getElementById('fiche-parti');
+    if (!fiche) return;
+    const s = PARTIS.find(correspond);
+    fiche.hidden = !s;
+    if (!s) return;
+    fiche.innerHTML = htmlFiche(s);
   }
 
   function majCurseurs() {
@@ -357,17 +362,22 @@
   // Une décimale sur l'axe seulement quand le pas de graduation n'est pas entier.
   const dec = (v) => (Number.isInteger(v) ? 0 : 1);
 
-  function majGraphiques(t) {
+  // Courbe du ratio de dette : scénario contre tendanciel (vue détaillée et vue simple).
+  function optionsRatio(t) {
     const identique = t.every((a, i) => Math.abs(a.ratio - tendanciel[i].ratio) < 1e-9);
     const mesure = { x: 2025, y: COMPTES_2025.ratio };
-    Graphiques.courbes(document.getElementById('g-ratio'), {
+    return {
       description: C.graph.descRatio(C.pays[P.id]),
       format: (v) => pct(v), formatAxe: (v) => pct(v, dec(v)),
       series: [
         { nom: C.legende.tendanciel, couleur: css('reference'), etiquette: !identique, points: [mesure, ...tendanciel.map((a) => ({ x: a.annee, y: a.ratio }))] },
         { nom: C.legende.scenario, couleur: css('serie-1'), points: [mesure, ...t.map((a) => ({ x: a.annee, y: a.ratio }))] },
       ],
-    });
+    };
+  }
+
+  function majGraphiques(t) {
+    Graphiques.courbes(document.getElementById('g-ratio'), optionsRatio(t));
     legende('legende-ratio', [[C.legende.scenario, 'serie-1'], [C.legende.tendanciel, 'reference']]);
 
     const projete = t.slice(1);
@@ -449,11 +459,215 @@
         <div class="usage">${C.usage} ${traduire(s.usage)}</div></li>`).join('');
   }
 
+  // Vue simple : une carte par scénario (préréglages, partis, configurations d'autres
+  // pays), avec son résultat en fin d'horizon ; la carte qui correspond aux réglages
+  // courants se déplie avec le graphique, trois chiffres et la fiche du parti.
+  const SV = C.simple;
+  const ENTREES_CARTES = [...VueSimple.entrees(P, L, TP),
+    ...IMPORTS.map((s) => ({ id: s.id, nom: s.nom, groupe: 'imports', p: s.p }))];
+  const CARTES = VueSimple.cartes(M, ENTREES_CARTES);
+  const cleCarte = (c) => `${c.groupe}:${c.id}`;
+  // Une seule carte est dépliée : la première dont les réglages sont exactement ceux en
+  // place (préréglages, puis partis, puis configurations d'autres pays). Sans correspondance,
+  // une carte « Vos réglages » prend la place, pour les liens de partage et les mélanges.
+  const ORDRE_GROUPES = ['scenarios', 'partis', 'imports'];
+  let cleActive = null;
+  const carteActive = (c) => cleCarte(c) === cleActive;
+  let derniere = null;
+
+  function choisirCarte(cle) {
+    const c = CARTES.find((x) => cleCarte(x) === cle);
+    if (!c) return;
+    if (c.groupe === 'imports') basculerImport(IMPORTS.find((s) => s.id === c.id));
+    else {
+      params = { ...DEFAUTS, ...c.p };
+      ouvrirGroupesModifies();
+      rendre();
+    }
+    // La carte dépliée avant celle-ci se replie : on garde la carte touchée à l'écran.
+    const el = document.querySelector(`#vue-simple [data-carte="${cle}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+
+  function construireVueSimple() {
+    const racine = document.createElement('section');
+    racine.id = 'vue-simple';
+    racine.className = 'vue-simple';
+    document.querySelector('main').prepend(racine);
+    racine.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-carte]');
+      if (b) return choisirCarte(b.dataset.carte);
+      const a = e.target.closest('button[data-action]');
+      if (!a) return;
+      ouvrirGroupesModifies();
+      choisirVue('detail', a.dataset.action === 'affiner' ? 'curseurs' : 'tuiles');
+    });
+    // Le graphique de la carte choisie suit la largeur disponible.
+    let largeur = 0;
+    new ResizeObserver(() => {
+      if (racine.clientWidth === largeur) return;
+      largeur = racine.clientWidth;
+      if (derniere) majVueSimple(derniere);
+    }).observe(racine);
+  }
+
+  // Téléphone : la liste des pays se replie derrière un bouton (CSS sous 700 px).
+  function compacterNavigation() {
+    const nav = document.querySelector('nav.pays');
+    if (!nav) return;
+    nav.id = 'nav-pays';
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'menu-pays';
+    bouton.setAttribute('aria-controls', 'nav-pays');
+    bouton.setAttribute('aria-expanded', 'false');
+    bouton.textContent = `${SV.paysMenu} · ${C.pays[P.id]} ▾`;
+    bouton.addEventListener('click', () => {
+      const ouvert = nav.classList.toggle('ouvert');
+      bouton.setAttribute('aria-expanded', ouvert);
+    });
+    nav.before(bouton);
+  }
+
+  // Téléphone, vue détaillée : une section à la fois, choisie par onglet (CSS sous 700 px).
+  const ONGLETS = {
+    reglages: () => [document.getElementById('curseurs'), document.getElementById('changements')],
+    graphiques: () => [document.getElementById('g-ratio').closest('.carte'), document.querySelector('.duo')],
+    postes: () => [document.getElementById('postes').closest('.carte')],
+    tableau: () => [document.getElementById('tableau').closest('.carte')],
+    methode: () => [document.getElementById('methode').closest('.carte'), document.getElementById('sources').closest('.carte')],
+  };
+
+  function choisirOnglet(cle) {
+    for (const [k, elements] of Object.entries(ONGLETS)) {
+      for (const e of elements()) if (e) e.classList.toggle('actif', k === cle);
+    }
+    for (const b of document.querySelectorAll('.onglets button')) b.setAttribute('aria-selected', b.dataset.tab === cle);
+    // Les graphiques d'un onglet masqué n'ont pas pris la largeur de la page : on les redessine.
+    rendre();
+  }
+
+  function construireOnglets() {
+    for (const [k, elements] of Object.entries(ONGLETS)) for (const e of elements()) if (e) e.dataset.onglet = k;
+    const barre = document.createElement('div');
+    barre.className = 'onglets';
+    barre.setAttribute('role', 'tablist');
+    barre.innerHTML = Object.keys(ONGLETS).map((k) => `<button type="button" role="tab" data-tab="${k}">${SV.onglets[k]}</button>`).join('');
+    barre.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-tab]');
+      if (b) choisirOnglet(b.dataset.tab);
+    });
+    document.querySelector('.bascule').after(barre);
+    choisirOnglet('reglages');
+  }
+
+  // Bascule Simple / Détaillé : choix mémorisé, applicable à toute la page par body[data-vue].
+  function lireVue() {
+    let stockee = null;
+    try { stockee = localStorage.getItem('vue'); } catch { /* stockage indisponible */ }
+    return VueSimple.vueInitiale(stockee, window.innerWidth);
+  }
+
+  function choisirVue(v, defiler) {
+    document.body.dataset.vue = v;
+    try { localStorage.setItem('vue', v); } catch { /* stockage indisponible */ }
+    for (const b of document.querySelectorAll('.bascule button')) b.setAttribute('aria-pressed', b.dataset.vue === v);
+    // Les graphiques masqués n'ont pas pris la largeur de la page : on les redessine.
+    // Les curseurs ne sont visibles sur téléphone que dans l'onglet Réglages.
+    if (defiler === 'curseurs') choisirOnglet('reglages');
+    else rendre();
+    if (defiler) {
+      const cible = document.getElementById(defiler);
+      cible.scrollIntoView({ block: 'start' });
+      cible.setAttribute('tabindex', '-1');
+      cible.focus({ preventScroll: true });
+    }
+  }
+
+  function construireBascule() {
+    const bascule = document.createElement('div');
+    bascule.className = 'bascule';
+    bascule.setAttribute('role', 'group');
+    bascule.setAttribute('aria-label', SV.bascule.aria);
+    bascule.innerHTML = ['simple', 'detail'].map((v) => `<button type="button" data-vue="${v}">${SV.bascule[v]}</button>`).join('');
+    bascule.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-vue]');
+      if (b) choisirVue(b.dataset.vue);
+    });
+    document.querySelector('.barre-nav').after(bascule);
+    document.body.dataset.vue = lireVue();
+    for (const b of bascule.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.vue === document.body.dataset.vue);
+  }
+
+  function htmlCarte(c) {
+    const actif = carteActive(c);
+    const b = VueSimple.barre(c, c.groupe === 'perso' ? [...CARTES, c] : CARTES);
+    const sens = Math.abs(c.ecart) < 0.05 ? '' : c.ecart < 0 ? 'baisse' : 'hausse';
+    const sous = c.tendanciel ? SV.carte.tendanciel : SV.carte.ecart(points(c.ecart));
+    const detail = actif ? `
+      <div class="carte-detail">
+        <div class="graphique" id="vs-graphique"></div>
+        <div class="trois-chiffres">
+          <div><span class="libelle">${SV.chiffres.dette}</span><b>${mds(derniere[derniere.length - 1].dette)}</b></div>
+          <div><span class="libelle">${SV.chiffres.interets}</span><b>${mds(derniere[derniere.length - 1].interets)}</b></div>
+          <div><span class="libelle">${SV.chiffres.deficit}</span><b>${pctSigne(derniere[derniere.length - 1].soldePib)}</b></div>
+        </div>
+        <div class="actions-carte">
+          <button type="button" class="principal" data-action="affiner">${SV.actions.affiner}</button>
+          <button type="button" data-action="detail">${SV.actions.detail}</button>
+        </div>
+        ${c.groupe === 'partis' ? `<div class="fiche-parti">${htmlFiche(PARTIS.find((s) => s.id === c.id))}</div>` : ''}
+      </div>` : '';
+    return `
+      <div class="carte-bloc">
+        <button type="button" class="carte-scenario" data-carte="${cleCarte(c)}" aria-pressed="${actif}">
+          <span class="cs-tete"><span class="cs-nom">${c.nom}</span><span class="cs-ratio">${pct(c.ratio)}</span></span>
+          <span class="cs-ecart" data-sens="${sens}">${sous}</span>
+          <span class="cs-barre" aria-hidden="true"><i style="width:${b.largeur.toFixed(1)}%"></i><b style="left:${b.repere.toFixed(1)}%"></b></span>
+        </button>${detail}
+      </div>`;
+  }
+
+  function majVueSimple(t) {
+    derniere = t;
+    const racine = document.getElementById('vue-simple');
+    if (!racine) return;
+    const ref = tendanciel[tendanciel.length - 1];
+    const fin = t[t.length - 1];
+    const exacte = ORDRE_GROUPES.flatMap((g) => CARTES.filter((c) => c.groupe === g)).find(correspond);
+    const perso = exacte ? null : { id: 'perso', nom: SV.personnalise, groupe: 'perso', p: {}, ratio: fin.ratio, ecart: fin.ratio - ref.ratio, tendanciel: false };
+    cleActive = cleCarte(exacte || perso);
+    // Le rendu remplace tout le contenu : le focus clavier revient sur le même bouton.
+    const ancien = racine.contains(document.activeElement) ? document.activeElement : null;
+    const refocus = ancien && (ancien.dataset.carte ? `[data-carte="${ancien.dataset.carte}"]` : ancien.dataset.action ? `[data-action="${ancien.dataset.action}"]` : null);
+    const groupe = (g, titre) => {
+      const liste = CARTES.filter((c) => c.groupe === g);
+      return liste.length ? `<h3>${titre}</h3><div class="cartes-liste" role="group" aria-label="${titre}">${liste.map(htmlCarte).join('')}</div>` : '';
+    };
+    const autres = CARTES.some((c) => c.groupe === 'imports');
+    racine.innerHTML = `
+      <h2>${SV.titre(C.pays[P.id], ref.annee)}</h2>
+      <p class="intro-simple">${SV.intro(pct(tendanciel[0].ratio), tendanciel[0].annee, pct(ref.ratio), ref.annee)}</p>
+      <div class="cartes" role="group" aria-label="${SV.choisir}">
+        ${perso ? `<div class="cartes-liste">${htmlCarte(perso)}</div>` : ''}
+        ${groupe('scenarios', SV.scenarios)}
+        ${groupe('partis', SV.partis)}
+        ${autres ? `<details class="cartes-autres"${CARTES.some((c) => c.groupe === 'imports' && carteActive(c)) ? ' open' : ''}><summary>${SV.autresPays}</summary><div class="cartes-liste">${CARTES.filter((c) => c.groupe === 'imports').map(htmlCarte).join('')}</div></details>` : ''}
+      </div>
+      <p class="note">${SV.carte.repereBarre(pct(ref.ratio))}</p>
+      <p class="note">${SV.avertissement}</p>`;
+    const g = document.getElementById('vs-graphique');
+    if (g) Graphiques.courbes(g, optionsRatio(t));
+    const suivant = refocus && racine.querySelector(refocus);
+    if (suivant) suivant.focus({ preventScroll: true });
+  }
+
   function rendre() {
     const t = [pointDeDepart(), ...simuler(params)];
     majCurseurs();
     majFicheParti();
     majChangements();
+    majVueSimple(t);
     majTuiles(t);
     majGraphiques(t);
     majPostes(t);
@@ -465,6 +679,10 @@
   construirePrereglages();
   construireImports();
   construireChangements();
+  construireVueSimple();
+  construireBascule();
+  compacterNavigation();
+  construireOnglets();
   construireTextes();
   rendre();
   new ResizeObserver(() => majGraphiques([pointDeDepart(), ...simuler(params)])).observe(document.getElementById('g-ratio'));
