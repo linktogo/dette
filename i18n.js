@@ -113,6 +113,7 @@
       simple: {
         titre: (p, a) => `Que devient la dette publique (${p}) en ${a} ?`,
         intro: (r0, a0, rt, a) => `En ${a0}, la dette est à ${r0} du PIB. Si rien ne change, elle atteint ${rt} en ${a}. Choisissez une piste pour voir l’écart.`,
+        personnalise: 'Vos réglages',
         choisir: 'Choisissez une piste', scenarios: 'Scénarios', partis: 'Programmes des partis', autresPays: 'Idées d’autres pays',
         carte: { ecart: (pts) => `${pts} vs tendanciel`, tendanciel: 'Si rien ne change', repereBarre: (r) => `Trait noir : ${r}, la trajectoire si rien ne change.` },
         chiffres: { dette: 'Dette', interets: 'Intérêts par an', deficit: 'Déficit' },
@@ -213,6 +214,7 @@
       simple: {
         titre: (p, a) => `What happens to public debt (${p}) in ${a}?`,
         intro: (r0, a0, rt, a) => `In ${a0}, debt is ${r0} of GDP. If nothing changes, it reaches ${rt} in ${a}. Pick a path to see the gap.`,
+        personnalise: 'Your settings',
         choisir: 'Pick a path', scenarios: 'Scenarios', partis: 'Party programmes', autresPays: 'Ideas from other countries',
         carte: { ecart: (pts) => `${pts} vs baseline`, tendanciel: 'If nothing changes', repereBarre: (r) => `Black mark: ${r}, the path if nothing changes.` },
         chiffres: { dette: 'Debt', interets: 'Interest per year', deficit: 'Deficit' },
@@ -313,6 +315,7 @@
       simple: {
         titre: (p, a) => `¿Qué ocurre con la deuda pública (${p}) en ${a}?`,
         intro: (r0, a0, rt, a) => `En ${a0}, la deuda es del ${r0} del PIB. Si nada cambia, llega al ${rt} en ${a}. Elija una vía para ver la diferencia.`,
+        personnalise: 'Sus ajustes',
         choisir: 'Elija una vía', scenarios: 'Escenarios', partis: 'Programas de los partidos', autresPays: 'Ideas de otros países',
         carte: { ecart: (pts) => `${pts} frente al tendencial`, tendanciel: 'Si nada cambia', repereBarre: (r) => `Marca negra: ${r}, la trayectoria si nada cambia.` },
         chiffres: { dette: 'Deuda', interets: 'Intereses al año', deficit: 'Déficit' },
@@ -413,6 +416,7 @@
       simple: {
         titre: (p, a) => `Wie entwickelt sich die Staatsschuld (${p}) bis ${a}?`,
         intro: (r0, a0, rt, a) => `${a0} liegt die Schuld bei ${r0} des BIP. Ohne Änderung erreicht sie ${a} ${rt}. Wählen Sie einen Weg, um den Abstand zu sehen.`,
+        personnalise: 'Ihre Einstellungen',
         choisir: 'Weg wählen', scenarios: 'Szenarien', partis: 'Parteiprogramme', autresPays: 'Ideen aus anderen Ländern',
         carte: { ecart: (pts) => `${pts} ggü. Basisszenario`, tendanciel: 'Wenn alles bleibt', repereBarre: (r) => `Schwarze Marke: ${r}, der Verlauf ohne Änderung.` },
         chiffres: { dette: 'Schuld', interets: 'Zinsen pro Jahr', deficit: 'Defizit' },

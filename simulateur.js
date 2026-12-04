@@ -467,16 +467,26 @@
     ...IMPORTS.map((s) => ({ id: s.id, nom: s.nom, groupe: 'imports', p: s.p }))];
   const CARTES = VueSimple.cartes(M, ENTREES_CARTES);
   const cleCarte = (c) => `${c.groupe}:${c.id}`;
-  const carteActive = (c) => (c.groupe === 'imports' ? importActif(IMPORTS.find((s) => s.id === c.id)) : correspond(c));
+  // Une seule carte est dépliée : la première dont les réglages sont exactement ceux en
+  // place (préréglages, puis partis, puis configurations d'autres pays). Sans correspondance,
+  // une carte « Vos réglages » prend la place, pour les liens de partage et les mélanges.
+  const ORDRE_GROUPES = ['scenarios', 'partis', 'imports'];
+  let cleActive = null;
+  const carteActive = (c) => cleCarte(c) === cleActive;
   let derniere = null;
 
   function choisirCarte(cle) {
     const c = CARTES.find((x) => cleCarte(x) === cle);
     if (!c) return;
-    if (c.groupe === 'imports') return basculerImport(IMPORTS.find((s) => s.id === c.id));
-    params = { ...DEFAUTS, ...c.p };
-    ouvrirGroupesModifies();
-    rendre();
+    if (c.groupe === 'imports') basculerImport(IMPORTS.find((s) => s.id === c.id));
+    else {
+      params = { ...DEFAUTS, ...c.p };
+      ouvrirGroupesModifies();
+      rendre();
+    }
+    // La carte dépliée avant celle-ci se replie : on garde la carte touchée à l'écran.
+    const el = document.querySelector(`#vue-simple [data-carte="${cle}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest' });
   }
 
   function construireVueSimple() {
@@ -563,8 +573,15 @@
     try { localStorage.setItem('vue', v); } catch { /* stockage indisponible */ }
     for (const b of document.querySelectorAll('.bascule button')) b.setAttribute('aria-pressed', b.dataset.vue === v);
     // Les graphiques masqués n'ont pas pris la largeur de la page : on les redessine.
-    rendre();
-    if (defiler) document.getElementById(defiler).scrollIntoView({ block: 'start' });
+    // Les curseurs ne sont visibles sur téléphone que dans l'onglet Réglages.
+    if (defiler === 'curseurs') choisirOnglet('reglages');
+    else rendre();
+    if (defiler) {
+      const cible = document.getElementById(defiler);
+      cible.scrollIntoView({ block: 'start' });
+      cible.setAttribute('tabindex', '-1');
+      cible.focus({ preventScroll: true });
+    }
   }
 
   function construireBascule() {
@@ -584,7 +601,7 @@
 
   function htmlCarte(c) {
     const actif = carteActive(c);
-    const b = VueSimple.barre(c, CARTES);
+    const b = VueSimple.barre(c, c.groupe === 'perso' ? [...CARTES, c] : CARTES);
     const sens = Math.abs(c.ecart) < 0.05 ? '' : c.ecart < 0 ? 'baisse' : 'hausse';
     const sous = c.tendanciel ? SV.carte.tendanciel : SV.carte.ecart(points(c.ecart));
     const detail = actif ? `
@@ -616,6 +633,13 @@
     const racine = document.getElementById('vue-simple');
     if (!racine) return;
     const ref = tendanciel[tendanciel.length - 1];
+    const fin = t[t.length - 1];
+    const exacte = ORDRE_GROUPES.flatMap((g) => CARTES.filter((c) => c.groupe === g)).find(correspond);
+    const perso = exacte ? null : { id: 'perso', nom: SV.personnalise, groupe: 'perso', p: {}, ratio: fin.ratio, ecart: fin.ratio - ref.ratio, tendanciel: false };
+    cleActive = cleCarte(exacte || perso);
+    // Le rendu remplace tout le contenu : le focus clavier revient sur le même bouton.
+    const ancien = racine.contains(document.activeElement) ? document.activeElement : null;
+    const refocus = ancien && (ancien.dataset.carte ? `[data-carte="${ancien.dataset.carte}"]` : ancien.dataset.action ? `[data-action="${ancien.dataset.action}"]` : null);
     const groupe = (g, titre) => {
       const liste = CARTES.filter((c) => c.groupe === g);
       return liste.length ? `<h3>${titre}</h3><div class="cartes-liste" role="group" aria-label="${titre}">${liste.map(htmlCarte).join('')}</div>` : '';
@@ -625,6 +649,7 @@
       <h2>${SV.titre(C.pays[P.id], ref.annee)}</h2>
       <p class="intro-simple">${SV.intro(pct(tendanciel[0].ratio), tendanciel[0].annee, pct(ref.ratio), ref.annee)}</p>
       <div class="cartes" role="group" aria-label="${SV.choisir}">
+        ${perso ? `<div class="cartes-liste">${htmlCarte(perso)}</div>` : ''}
         ${groupe('scenarios', SV.scenarios)}
         ${groupe('partis', SV.partis)}
         ${autres ? `<details class="cartes-autres"${CARTES.some((c) => c.groupe === 'imports' && carteActive(c)) ? ' open' : ''}><summary>${SV.autresPays}</summary><div class="cartes-liste">${CARTES.filter((c) => c.groupe === 'imports').map(htmlCarte).join('')}</div></details>` : ''}
@@ -633,6 +658,8 @@
       <p class="note">${SV.avertissement}</p>`;
     const g = document.getElementById('vs-graphique');
     if (g) Graphiques.courbes(g, optionsRatio(t));
+    const suivant = refocus && racine.querySelector(refocus);
+    if (suivant) suivant.focus({ preventScroll: true });
   }
 
   function rendre() {
