@@ -127,3 +127,17 @@ for (const [id, P] of Object.entries(PAYS)) {
     } finally { m.H.croissancePopulation -= 1; }
   });
 }
+
+test('i18n : textes de la vue simple, complets et propres dans les quatre langues', () => {
+  for (const code of I18N.CODES) {
+    const S = I18N.COMMUN[code](I18N.outils(code)).simple;
+    assert.ok(S, `${code} : bloc simple absent`);
+    for (const t of [
+      S.titre('Pays', 2036), S.intro('118,6 %', 2026, '154,5 %', 2036), S.choisir, S.scenarios, S.partis, S.autresPays,
+      S.carte.ecart('−37,4'), S.carte.tendanciel, S.carte.repereBarre('154,5 %'),
+      S.chiffres.dette, S.chiffres.interets, S.chiffres.deficit, S.actions.affiner, S.actions.detail,
+      S.bascule.simple, S.bascule.detail, S.bascule.aria, S.paysMenu,
+      S.onglets.reglages, S.onglets.graphiques, S.onglets.postes, S.onglets.tableau, S.onglets.methode, S.avertissement,
+    ]) propre(t, `${code} simple`);
+  }
+});
