@@ -501,6 +501,24 @@
     }).observe(racine);
   }
 
+  // Téléphone : la liste des pays se replie derrière un bouton (CSS sous 700 px).
+  function compacterNavigation() {
+    const nav = document.querySelector('nav.pays');
+    if (!nav) return;
+    nav.id = 'nav-pays';
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'menu-pays';
+    bouton.setAttribute('aria-controls', 'nav-pays');
+    bouton.setAttribute('aria-expanded', 'false');
+    bouton.textContent = `${SV.paysMenu} · ${C.pays[P.id]} ▾`;
+    bouton.addEventListener('click', () => {
+      const ouvert = nav.classList.toggle('ouvert');
+      bouton.setAttribute('aria-expanded', ouvert);
+    });
+    nav.before(bouton);
+  }
+
   // Bascule Simple / Détaillé : choix mémorisé, applicable à toute la page par body[data-vue].
   function lireVue() {
     let stockee = null;
@@ -604,6 +622,7 @@
   construireChangements();
   construireVueSimple();
   construireBascule();
+  compacterNavigation();
   construireTextes();
   rendre();
   new ResizeObserver(() => majGraphiques([pointDeDepart(), ...simuler(params)])).observe(document.getElementById('g-ratio'));

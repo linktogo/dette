@@ -332,3 +332,13 @@ tr.depart td { color: var(--encre-2); }
 body[data-vue="detail"] .vue-simple { display: none; }
 body[data-vue="simple"] .page > :not(.vue-simple) { display: none; }
 body[data-vue="simple"] .entete h1, body[data-vue="simple"] .chapo, body[data-vue="simple"] .choix, body[data-vue="simple"] .bandeau { display: none; }
+
+/* Téléphone : menu des pays replié. */
+.menu-pays { display: none; }
+@media (max-width: 700px) {
+  .menu-pays { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; font-weight: 600; }
+  .barre-nav .pays { display: none; order: 3; width: 100%; flex-direction: column; gap: 6px; }
+  .barre-nav .pays.ouvert { display: flex; }
+  .barre-nav .pays a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; font-size: 15px; }
+  .langues a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; }
+}
