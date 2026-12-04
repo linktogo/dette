@@ -519,6 +519,38 @@
     nav.before(bouton);
   }
 
+  // Téléphone, vue détaillée : une section à la fois, choisie par onglet (CSS sous 700 px).
+  const ONGLETS = {
+    reglages: () => [document.getElementById('curseurs'), document.getElementById('changements')],
+    graphiques: () => [document.getElementById('g-ratio').closest('.carte'), document.querySelector('.duo')],
+    postes: () => [document.getElementById('postes').closest('.carte')],
+    tableau: () => [document.getElementById('tableau').closest('.carte')],
+    methode: () => [document.getElementById('methode').closest('.carte'), document.getElementById('sources').closest('.carte')],
+  };
+
+  function choisirOnglet(cle) {
+    for (const [k, elements] of Object.entries(ONGLETS)) {
+      for (const e of elements()) if (e) e.classList.toggle('actif', k === cle);
+    }
+    for (const b of document.querySelectorAll('.onglets button')) b.setAttribute('aria-selected', b.dataset.tab === cle);
+    // Les graphiques d'un onglet masqué n'ont pas pris la largeur de la page : on les redessine.
+    rendre();
+  }
+
+  function construireOnglets() {
+    for (const [k, elements] of Object.entries(ONGLETS)) for (const e of elements()) if (e) e.dataset.onglet = k;
+    const barre = document.createElement('div');
+    barre.className = 'onglets';
+    barre.setAttribute('role', 'tablist');
+    barre.innerHTML = Object.keys(ONGLETS).map((k) => `<button type="button" role="tab" data-tab="${k}">${SV.onglets[k]}</button>`).join('');
+    barre.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-tab]');
+      if (b) choisirOnglet(b.dataset.tab);
+    });
+    document.querySelector('.bascule').after(barre);
+    choisirOnglet('reglages');
+  }
+
   // Bascule Simple / Détaillé : choix mémorisé, applicable à toute la page par body[data-vue].
   function lireVue() {
     let stockee = null;
@@ -623,6 +655,7 @@
   construireVueSimple();
   construireBascule();
   compacterNavigation();
+  construireOnglets();
   construireTextes();
   rendre();
   new ResizeObserver(() => majGraphiques([pointDeDepart(), ...simuler(params)])).observe(document.getElementById('g-ratio'));
