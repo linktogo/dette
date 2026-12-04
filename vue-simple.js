@@ -37,5 +37,14 @@
     };
   }
 
-  return { cartes, barre };
+  // Entrées de cartes d'un pays : ses préréglages (groupe « scenarios ») puis les
+  // programmes de partis (groupe « partis »). L : textes du pays dans la langue
+  // courante ; TP : textes des partis dans cette langue (null sans partis).
+  function entrees(P, L, TP) {
+    const scenarios = P.structure.prereglages.map((s) => ({ id: s.id, nom: L.prereglages[s.id], groupe: 'scenarios', p: s.p }));
+    const partis = P.partis ? P.partis.liste.map((s) => ({ id: s.id, nom: TP[s.id].nom, groupe: 'partis', p: s.p })) : [];
+    return [...scenarios, ...partis];
+  }
+
+  return { cartes, barre, entrees };
 });

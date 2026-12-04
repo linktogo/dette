@@ -58,3 +58,26 @@ test('cartes : valeurs finies pour chaque préréglage des dix pays', () => {
     }
   }
 });
+
+test('entrees : préréglages et partis nommés dans les quatre langues, pour les dix pays', () => {
+  const I18N = require('../i18n.js');
+  for (const [id, { P }] of Object.entries(PAYS)) {
+    for (const code of I18N.CODES) {
+      const u = I18N.outils(code, P.devise);
+      const C = I18N.COMMUN[code](u);
+      const L = P.textes[code](u, P.modele, C);
+      const TP = P.partis ? P.partis.textes[code] : null;
+      const e = VueSimple.entrees(P, L, TP);
+      const scen = e.filter((x) => x.groupe === 'scenarios');
+      const partis = e.filter((x) => x.groupe === 'partis');
+      assert.equal(scen.length, P.structure.prereglages.length, `${id} ${code}`);
+      assert.equal(partis.length, P.partis ? P.partis.liste.length : 0, `${id} ${code}`);
+      assert.equal(e.length, scen.length + partis.length);
+      for (const x of e) {
+        assert.equal(typeof x.nom, 'string', `${id} ${code} ${x.id}`);
+        assert.ok(x.nom.trim() && !/undefined|NaN/.test(x.nom), `${id} ${code} ${x.id} : « ${x.nom} »`);
+        assert.equal(typeof x.p, 'object');
+      }
+    }
+  }
+});

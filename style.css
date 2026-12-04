@@ -288,3 +288,39 @@ tr.depart td { color: var(--encre-2); }
 .transpositions li .effet[data-sens="baisse"] { color: var(--bon); }
 .transpositions li .effet[data-sens="hausse"] { color: var(--critique); }
 .transpositions li a { font-size: 13px; }
+
+/* Vue simple : cartes de scénarios avec leur résultat. */
+.vue-simple { grid-column: 1 / -1; display: grid; gap: 12px; min-width: 0; max-width: 720px; width: 100%; margin: 0 auto; }
+.vue-simple h2 { font-size: 24px; line-height: 1.2; text-wrap: balance; }
+.vue-simple h3 { font-size: 13px; margin: 8px 0 0 2px; color: var(--encre-2); }
+.intro-simple { margin: 0; color: var(--encre-2); }
+.cartes { display: grid; gap: 12px; }
+.cartes-liste { display: grid; gap: 10px; margin-top: 6px; }
+.carte-bloc { display: grid; gap: 8px; min-width: 0; }
+.carte-scenario {
+  display: grid; gap: 4px; width: 100%; min-height: 44px; padding: 14px 16px; text-align: left;
+  background: var(--surface); border: 1px solid var(--bordure); border-radius: 16px;
+}
+.carte-scenario[aria-pressed="true"] { border: 2px solid var(--serie-1); padding: 13px 15px; background: var(--lavis); box-shadow: none; }
+.cs-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.cs-nom { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+.cs-ratio { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cs-ecart { font-size: 13px; color: var(--encre-2); font-variant-numeric: tabular-nums; }
+.cs-ecart[data-sens="baisse"] { color: #0a7a0a; font-weight: 600; }
+.cs-ecart[data-sens="hausse"] { color: #b32d2d; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .cs-ecart[data-sens="baisse"] { color: #4fcf4f; }
+  .cs-ecart[data-sens="hausse"] { color: #ff8a8a; }
+}
+.cs-barre { position: relative; display: block; height: 10px; margin-top: 6px; border-radius: 5px; background: var(--grille); }
+.cs-barre i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--serie-1); }
+.cs-barre b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--encre); }
+.carte-detail { display: grid; gap: 12px; background: var(--surface); border: 1px solid var(--bordure); border-radius: 16px; padding: 14px 16px; min-width: 0; }
+.trois-chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.trois-chiffres .libelle { display: block; font-size: 12px; color: var(--encre-2); }
+.trois-chiffres b { font-size: 17px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.actions-carte { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.actions-carte button { min-height: 48px; border-radius: 12px; font-weight: 600; }
+.actions-carte button.principal { background: var(--serie-1); border-color: var(--serie-1); color: #fff; }
+.cartes-autres > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+@media (max-width: 400px) { .trois-chiffres { grid-template-columns: 1fr 1fr; } }

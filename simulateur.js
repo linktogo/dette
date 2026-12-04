@@ -212,14 +212,10 @@
     return CURSEURS.every((c) => params[c.id] === cible[c.id] || (c.actifSi && !c.actifSi(params) && !c.actifSi(cible)));
   }
 
-  function majFicheParti() {
-    const fiche = document.getElementById('fiche-parti');
-    if (!fiche) return;
-    const s = PARTIS.find(correspond);
-    fiche.hidden = !s;
-    if (!s) return;
+  // Fiche d'un programme : mesures reprises, non reprises, avis, sources.
+  function htmlFiche(s) {
     const liste = (items) => `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
-    fiche.innerHTML = `
+    return `
       <header><h2>${s.titre}</h2></header>
       <p class="date-parti">${s.date}</p>
       <h3>${TP.mesures}</h3>${liste(s.mesures)}
@@ -227,6 +223,15 @@
       <p class="avis-parti">${s.avis}</p>
       <p class="note">${TP.avertissement}</p>
       <p class="note">${TP.sources} : ${s.sources.map((x) => `<a href="${x.url}" target="_blank" rel="noopener">${x.nom}</a>`).join(' · ')}</p>`;
+  }
+
+  function majFicheParti() {
+    const fiche = document.getElementById('fiche-parti');
+    if (!fiche) return;
+    const s = PARTIS.find(correspond);
+    fiche.hidden = !s;
+    if (!s) return;
+    fiche.innerHTML = htmlFiche(s);
   }
 
   function majCurseurs() {
@@ -357,17 +362,22 @@
   // Une décimale sur l'axe seulement quand le pas de graduation n'est pas entier.
   const dec = (v) => (Number.isInteger(v) ? 0 : 1);
 
-  function majGraphiques(t) {
+  // Courbe du ratio de dette : scénario contre tendanciel (vue détaillée et vue simple).
+  function optionsRatio(t) {
     const identique = t.every((a, i) => Math.abs(a.ratio - tendanciel[i].ratio) < 1e-9);
     const mesure = { x: 2025, y: COMPTES_2025.ratio };
-    Graphiques.courbes(document.getElementById('g-ratio'), {
+    return {
       description: C.graph.descRatio(C.pays[P.id]),
       format: (v) => pct(v), formatAxe: (v) => pct(v, dec(v)),
       series: [
         { nom: C.legende.tendanciel, couleur: css('reference'), etiquette: !identique, points: [mesure, ...tendanciel.map((a) => ({ x: a.annee, y: a.ratio }))] },
         { nom: C.legende.scenario, couleur: css('serie-1'), points: [mesure, ...t.map((a) => ({ x: a.annee, y: a.ratio }))] },
       ],
-    });
+    };
+  }
+
+  function majGraphiques(t) {
+    Graphiques.courbes(document.getElementById('g-ratio'), optionsRatio(t));
     legende('legende-ratio', [[C.legende.scenario, 'serie-1'], [C.legende.tendanciel, 'reference']]);
 
     const projete = t.slice(1);
@@ -449,11 +459,103 @@
         <div class="usage">${C.usage} ${traduire(s.usage)}</div></li>`).join('');
   }
 
+  // Vue simple : une carte par scénario (préréglages, partis, configurations d'autres
+  // pays), avec son résultat en fin d'horizon ; la carte qui correspond aux réglages
+  // courants se déplie avec le graphique, trois chiffres et la fiche du parti.
+  const SV = C.simple;
+  const ENTREES_CARTES = [...VueSimple.entrees(P, L, TP),
+    ...IMPORTS.map((s) => ({ id: s.id, nom: s.nom, groupe: 'imports', p: s.p }))];
+  const CARTES = VueSimple.cartes(M, ENTREES_CARTES);
+  const cleCarte = (c) => `${c.groupe}:${c.id}`;
+  const carteActive = (c) => (c.groupe === 'imports' ? importActif(IMPORTS.find((s) => s.id === c.id)) : correspond(c));
+  let derniere = null;
+
+  function choisirCarte(cle) {
+    const c = CARTES.find((x) => cleCarte(x) === cle);
+    if (!c) return;
+    if (c.groupe === 'imports') return basculerImport(IMPORTS.find((s) => s.id === c.id));
+    params = { ...DEFAUTS, ...c.p };
+    ouvrirGroupesModifies();
+    rendre();
+  }
+
+  function construireVueSimple() {
+    const racine = document.createElement('section');
+    racine.id = 'vue-simple';
+    racine.className = 'vue-simple';
+    document.querySelector('main').prepend(racine);
+    racine.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-carte]');
+      if (b) choisirCarte(b.dataset.carte);
+    });
+    // Le graphique de la carte choisie suit la largeur disponible.
+    let largeur = 0;
+    new ResizeObserver(() => {
+      if (racine.clientWidth === largeur) return;
+      largeur = racine.clientWidth;
+      if (derniere) majVueSimple(derniere);
+    }).observe(racine);
+  }
+
+  function htmlCarte(c) {
+    const actif = carteActive(c);
+    const b = VueSimple.barre(c, CARTES);
+    const sens = Math.abs(c.ecart) < 0.05 ? '' : c.ecart < 0 ? 'baisse' : 'hausse';
+    const sous = c.tendanciel ? SV.carte.tendanciel : SV.carte.ecart(points(c.ecart));
+    const detail = actif ? `
+      <div class="carte-detail">
+        <div class="graphique" id="vs-graphique"></div>
+        <div class="trois-chiffres">
+          <div><span class="libelle">${SV.chiffres.dette}</span><b>${mds(derniere[derniere.length - 1].dette)}</b></div>
+          <div><span class="libelle">${SV.chiffres.interets}</span><b>${mds(derniere[derniere.length - 1].interets)}</b></div>
+          <div><span class="libelle">${SV.chiffres.deficit}</span><b>${pctSigne(derniere[derniere.length - 1].soldePib)}</b></div>
+        </div>
+        <div class="actions-carte">
+          <button type="button" class="principal" data-action="affiner">${SV.actions.affiner}</button>
+          <button type="button" data-action="detail">${SV.actions.detail}</button>
+        </div>
+        ${c.groupe === 'partis' ? `<div class="fiche-parti">${htmlFiche(PARTIS.find((s) => s.id === c.id))}</div>` : ''}
+      </div>` : '';
+    return `
+      <div class="carte-bloc">
+        <button type="button" class="carte-scenario" data-carte="${cleCarte(c)}" aria-pressed="${actif}">
+          <span class="cs-tete"><span class="cs-nom">${c.nom}</span><span class="cs-ratio">${pct(c.ratio)}</span></span>
+          <span class="cs-ecart" data-sens="${sens}">${sous}</span>
+          <span class="cs-barre" aria-hidden="true"><i style="width:${b.largeur.toFixed(1)}%"></i><b style="left:${b.repere.toFixed(1)}%"></b></span>
+        </button>${detail}
+      </div>`;
+  }
+
+  function majVueSimple(t) {
+    derniere = t;
+    const racine = document.getElementById('vue-simple');
+    if (!racine) return;
+    const ref = tendanciel[tendanciel.length - 1];
+    const groupe = (g, titre) => {
+      const liste = CARTES.filter((c) => c.groupe === g);
+      return liste.length ? `<h3>${titre}</h3><div class="cartes-liste" role="group" aria-label="${titre}">${liste.map(htmlCarte).join('')}</div>` : '';
+    };
+    const autres = CARTES.some((c) => c.groupe === 'imports');
+    racine.innerHTML = `
+      <h2>${SV.titre(C.pays[P.id], ref.annee)}</h2>
+      <p class="intro-simple">${SV.intro(pct(tendanciel[0].ratio), tendanciel[0].annee, pct(ref.ratio), ref.annee)}</p>
+      <div class="cartes" role="group" aria-label="${SV.choisir}">
+        ${groupe('scenarios', SV.scenarios)}
+        ${groupe('partis', SV.partis)}
+        ${autres ? `<details class="cartes-autres"${CARTES.some((c) => c.groupe === 'imports' && carteActive(c)) ? ' open' : ''}><summary>${SV.autresPays}</summary><div class="cartes-liste">${CARTES.filter((c) => c.groupe === 'imports').map(htmlCarte).join('')}</div></details>` : ''}
+      </div>
+      <p class="note">${SV.carte.repereBarre(pct(ref.ratio))}</p>
+      <p class="note">${SV.avertissement}</p>`;
+    const g = document.getElementById('vs-graphique');
+    if (g) Graphiques.courbes(g, optionsRatio(t));
+  }
+
   function rendre() {
     const t = [pointDeDepart(), ...simuler(params)];
     majCurseurs();
     majFicheParti();
     majChangements();
+    majVueSimple(t);
     majTuiles(t);
     majGraphiques(t);
     majPostes(t);
@@ -465,6 +567,7 @@
   construirePrereglages();
   construireImports();
   construireChangements();
+  construireVueSimple();
   construireTextes();
   rendre();
   new ResizeObserver(() => majGraphiques([pointDeDepart(), ...simuler(params)])).observe(document.getElementById('g-ratio'));
