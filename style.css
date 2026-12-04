@@ -324,3 +324,11 @@ tr.depart td { color: var(--encre-2); }
 .actions-carte button.principal { background: var(--serie-1); border-color: var(--serie-1); color: #fff; }
 .cartes-autres > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 @media (max-width: 400px) { .trois-chiffres { grid-template-columns: 1fr 1fr; } }
+
+/* Bascule Simple / Détaillé : une seule vue affichée à la fois. */
+.bascule { display: inline-flex; margin: 0 0 10px; background: var(--surface); border: 1px solid var(--bordure); border-radius: 999px; overflow: hidden; }
+.bascule button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 0; background: transparent; font-weight: 500; }
+.bascule button[aria-pressed="true"] { background: var(--lavis); color: var(--serie-1); font-weight: 700; box-shadow: inset 0 0 0 2px var(--serie-1); }
+body[data-vue="detail"] .vue-simple { display: none; }
+body[data-vue="simple"] .page > :not(.vue-simple) { display: none; }
+body[data-vue="simple"] .entete h1, body[data-vue="simple"] .chapo, body[data-vue="simple"] .choix, body[data-vue="simple"] .bandeau { display: none; }

@@ -81,3 +81,11 @@ test('entrees : préréglages et partis nommés dans les quatre langues, pour le
     }
   }
 });
+
+test('vueInitiale : choix mémorisé valide, sinon selon la largeur', () => {
+  assert.equal(VueSimple.vueInitiale('detail', 390), 'detail');
+  assert.equal(VueSimple.vueInitiale(null, 390), 'simple');
+  assert.equal(VueSimple.vueInitiale(null, 1200), 'detail');
+  assert.equal(VueSimple.vueInitiale('bizarre', 390), 'simple');
+  assert.equal(VueSimple.vueInitiale('simple', 1200), 'simple');
+});

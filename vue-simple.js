@@ -46,5 +46,11 @@
     return [...scenarios, ...partis];
   }
 
-  return { cartes, barre, entrees };
+  // Vue affichée au chargement : choix mémorisé s'il est valide, sinon Simple sur petit écran.
+  function vueInitiale(stockee, largeur) {
+    if (stockee === 'simple' || stockee === 'detail') return stockee;
+    return largeur < 700 ? 'simple' : 'detail';
+  }
+
+  return { cartes, barre, entrees, vueInitiale };
 });

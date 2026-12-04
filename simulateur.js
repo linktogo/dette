@@ -486,7 +486,11 @@
     document.querySelector('main').prepend(racine);
     racine.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-carte]');
-      if (b) choisirCarte(b.dataset.carte);
+      if (b) return choisirCarte(b.dataset.carte);
+      const a = e.target.closest('button[data-action]');
+      if (!a) return;
+      ouvrirGroupesModifies();
+      choisirVue('detail', a.dataset.action === 'affiner' ? 'curseurs' : 'tuiles');
     });
     // Le graphique de la carte choisie suit la largeur disponible.
     let largeur = 0;
@@ -495,6 +499,37 @@
       largeur = racine.clientWidth;
       if (derniere) majVueSimple(derniere);
     }).observe(racine);
+  }
+
+  // Bascule Simple / Détaillé : choix mémorisé, applicable à toute la page par body[data-vue].
+  function lireVue() {
+    let stockee = null;
+    try { stockee = localStorage.getItem('vue'); } catch { /* stockage indisponible */ }
+    return VueSimple.vueInitiale(stockee, window.innerWidth);
+  }
+
+  function choisirVue(v, defiler) {
+    document.body.dataset.vue = v;
+    try { localStorage.setItem('vue', v); } catch { /* stockage indisponible */ }
+    for (const b of document.querySelectorAll('.bascule button')) b.setAttribute('aria-pressed', b.dataset.vue === v);
+    // Les graphiques masqués n'ont pas pris la largeur de la page : on les redessine.
+    rendre();
+    if (defiler) document.getElementById(defiler).scrollIntoView({ block: 'start' });
+  }
+
+  function construireBascule() {
+    const bascule = document.createElement('div');
+    bascule.className = 'bascule';
+    bascule.setAttribute('role', 'group');
+    bascule.setAttribute('aria-label', SV.bascule.aria);
+    bascule.innerHTML = ['simple', 'detail'].map((v) => `<button type="button" data-vue="${v}">${SV.bascule[v]}</button>`).join('');
+    bascule.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-vue]');
+      if (b) choisirVue(b.dataset.vue);
+    });
+    document.querySelector('.barre-nav').after(bascule);
+    document.body.dataset.vue = lireVue();
+    for (const b of bascule.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.vue === document.body.dataset.vue);
   }
 
   function htmlCarte(c) {
@@ -568,6 +603,7 @@
   construireImports();
   construireChangements();
   construireVueSimple();
+  construireBascule();
   construireTextes();
   rendre();
   new ResizeObserver(() => majGraphiques([pointDeDepart(), ...simuler(params)])).observe(document.getElementById('g-ratio'));
