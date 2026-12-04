@@ -352,3 +352,9 @@ body[data-vue="simple"] .entete h1, body[data-vue="simple"] .chapo, body[data-vu
   body[data-vue="detail"] [data-onglet]:not(.actif) { display: none; }
 }
 .entete > div { min-width: 0; max-width: 100%; }
+
+/* Accueil sur téléphone : tuiles plus courtes (chiffre principal, courbe, déficit et intérêts). */
+@media (max-width: 600px) {
+  .pays-resume, .pays-chiffres > div:nth-child(n+5) { display: none; }
+  .accueil { gap: 14px; }
+}
